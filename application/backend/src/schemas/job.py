@@ -503,10 +503,14 @@ class ModelExportJob(BaseJob):
     payload: ModelExportJobPayload
 
 
-JobPayload = LocalTrainJobPayload | RemoteTrainJobPayload | DatasetImportJobPayload | ModelExportJobPayload
+from schemas.rl_job import RLTrainJob, RLTrainJobPayload  # noqa: E402
+
+JobPayload = (
+    LocalTrainJobPayload | RemoteTrainJobPayload | DatasetImportJobPayload | ModelExportJobPayload | RLTrainJobPayload
+)
 
 Job = Annotated[
-    TrainJob | DatasetImportJob | ModelExportJob,
+    TrainJob | DatasetImportJob | ModelExportJob | RLTrainJob,
     Field(discriminator="type"),
 ]
 

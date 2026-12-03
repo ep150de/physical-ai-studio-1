@@ -40,7 +40,7 @@ class RobotSimulationResponse(BaseModel):
 class RobotCatalogDefinitionResponse(BaseModel):
     type: str = Field(..., description="Stable backend robot type identifier")
     display_name: str = Field(..., description="Human-readable robot type label")
-    role: Literal["follower", "leader"] = Field(..., description="Default robot role")
+    role: Literal["follower", "leader", "autonomous"] = Field(..., description="Default robot role")
     urdf_path: str | None = Field(
         default=None,
         description="URDF URL used by the UI model loader, or null when the robot type has no 3D model",

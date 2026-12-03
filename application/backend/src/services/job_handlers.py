@@ -297,8 +297,33 @@ class ModelExportJobHandler(JobHandler):
         )
 
 
+class RLTrainingJobHandler(JobHandler):
+    """Lifecycle policy for headless vectorized RL training jobs."""
+
+    job_type = JobType.RL_TRAINING
+    label = "RL Training"
+    supports_running_cancel = True
+
+    def resource_key(self, job: Job) -> str:  # noqa: ARG002
+        return "local"
+
+    def create_worker(
+        self,
+        job_id: UUID,
+        stop_event: EventClass,
+        cancel_event: EventClass | None,
+        queue: mp.Queue,
+    ) -> ProcessWorker:
+        if cancel_event is None:
+            raise ValueError("RL training jobs require a cancellation event")
+        from workers.rl_training_worker import RLTrainingWorker
+
+        return RLTrainingWorker(job_id, stop_event, cancel_event, queue)
+
+
 _HANDLERS: dict[JobType, JobHandler] = {
-    handler.job_type: handler for handler in (TrainingJobHandler(), DatasetImportJobHandler(), ModelExportJobHandler())
+    handler.job_type: handler
+    for handler in (TrainingJobHandler(), RLTrainingJobHandler(), DatasetImportJobHandler(), ModelExportJobHandler())
 }
 
 

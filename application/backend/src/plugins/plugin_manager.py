@@ -24,7 +24,7 @@ class PluginRobot:
 
     type: str
     display_name: str
-    role: Literal["follower", "leader"]
+    role: Literal["follower", "leader", "autonomous"]
     installed: bool
 
 
