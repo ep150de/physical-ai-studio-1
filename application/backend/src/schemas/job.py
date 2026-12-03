@@ -407,10 +407,12 @@ class DatasetImportJob(BaseJob):
     payload: DatasetImportJobPayload
 
 
-JobPayload = LocalTrainJobPayload | RemoteTrainJobPayload | DatasetImportJobPayload
+from schemas.rl_job import RLTrainJob, RLTrainJobPayload  # noqa: E402
+
+JobPayload = LocalTrainJobPayload | RemoteTrainJobPayload | DatasetImportJobPayload | RLTrainJobPayload
 
 Job = Annotated[
-    TrainJob | DatasetImportJob,
+    TrainJob | DatasetImportJob | RLTrainJob,
     Field(discriminator="type"),
 ]
 

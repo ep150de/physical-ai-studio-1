@@ -1,0 +1,224 @@
+# Copyright (C) 2026 Intel Corporation
+# SPDX-License-Identifier: Apache-2.0
+
+"""MicroDuckRLEngine: bridges Physical AI Studio RLEngine to duckvec (OpenMP MuJoCo) + Intel XPU PPO."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+
+from physicalai.rl import RLEngine, RLExportArtifacts, RLMetrics, RLTaskSpec
+
+
+def _resolve_device(requested: str) -> str:
+    if requested != "auto":
+        return requested
+    return "xpu" if (hasattr(torch, "xpu") and torch.xpu.is_available()) else "cpu"
+
+
+def _task_id(task: str) -> str:
+    terrain = "Rough" if "rough" in task else "Flat"
+    bl = "-Backlash" if "backlash" in task else ""
+    return f"Duckvec-Velocity-{terrain}{bl}-MicroDuck"
+
+
+def _export_openvino_ir(onnx_path: Path, out_dir: Path) -> Path:
+    import openvino as ov
+
+    ov_model = ov.convert_model(str(onnx_path))
+    xml_path = out_dir / "policy_openvino.xml"
+    ov.save_model(ov_model, str(xml_path))
+    return xml_path
+
+
+class MicroDuckRLEngine(RLEngine):
+    """Zero-CUDA Intel RL engine: OpenMP C++ MuJoCo + BAM M6 physics on CPU, PPO on Intel XPU."""
+
+    name = "microduck_duckvec"
+    supported_tasks = (
+        "velocity",
+        "velocity_backlash",
+        "velocity_rough",
+        "velocity_rough_backlash",
+    )
+
+    def run(
+        self,
+        spec: RLTaskSpec,
+        *,
+        on_metrics: Callable[[RLMetrics], None] | None = None,
+        cancel_event: Any | None = None,
+    ) -> RLExportArtifacts:
+        from intel.duckvec.env import DuckVecEnv, VelocityTaskCfg
+        from intel.rl.ppo import PPO, PPOCfg
+
+        if spec.task not in self.supported_tasks:
+            msg = f"Unsupported task {spec.task!r}; expected one of {self.supported_tasks}"
+            raise ValueError(msg)
+
+        device = _resolve_device(spec.device)
+        threads = spec.num_threads or os.cpu_count() or 1
+        out_dir = Path(spec.output_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        torch.manual_seed(spec.seed)
+        cfg = VelocityTaskCfg(
+            task=spec.task,
+            domain_randomization=spec.domain_randomization,
+            curriculum=spec.curriculum,
+            metal_gears=spec.metal_gears,
+        )
+        env = DuckVecEnv(spec.num_envs, cfg, seed=spec.seed, num_threads=threads)
+        try:
+            obs = env.reset()
+            cobs = env.critic_observation()
+            ppo = PPO(
+                env.obs_dim,
+                env.critic_dim,
+                env.act_dim,
+                spec.num_envs,
+                device,
+                PPOCfg(mirror_loss_coeff=spec.mirror_loss_coeff),
+            )
+            start_iter = 0
+            if spec.resume_checkpoint is not None:
+                ck = torch.load(spec.resume_checkpoint, map_location=ppo.device)
+                ppo.ac.load_state_dict(ck["model"])
+                ppo.opt.load_state_dict(ck["opt"])
+                start_iter = int(ck["iter"]) + 1
+
+            dev = ppo.device
+            to = lambda x: torch.as_tensor(x, device=dev)  # noqa: E731
+            recent_ret: list[float] = []
+            recent_len: list[float] = []
+            last_metrics: RLMetrics | None = None
+            last_ckpt: Path | None = None
+            onnx_path = out_dir / "policy.onnx"
+            log_path = out_dir / "log.jsonl"
+
+            with log_path.open("a", encoding="utf-8") as log:
+                for it in range(start_iter, spec.max_iterations):
+                    if cancel_event is not None and cancel_event.is_set():
+                        break
+                    cur = env.set_iteration(it)
+                    t0 = time.perf_counter()
+                    t_env = 0.0
+                    env.term_sums = {}
+                    for _ in range(ppo.cfg.steps_per_env):
+                        act = ppo.act_(to(obs), to(cobs))
+                        te = time.perf_counter()
+                        obs, rew, done, info = env.step(act.cpu().numpy().astype(np.float64))
+                        t_env += time.perf_counter() - te
+                        cobs = env.critic_observation()
+                        term_cobs = to(info["terminal_cobs"]) if info["terminal_cobs"] is not None else None
+                        ppo.record(to(rew), to(done), to(info["timeout"]), term_cobs)
+                        recent_ret.extend(info["episode_return"].tolist())
+                        recent_len.extend(info["episode_len"].tolist())
+
+                    t_collect = time.perf_counter() - t0
+                    stats = ppo.update(to(cobs))
+                    dt = time.perf_counter() - t0
+                    recent_ret = recent_ret[-500:]
+                    recent_len = recent_len[-500:]
+                    steps = spec.num_envs * ppo.cfg.steps_per_env
+                    terms = {
+                        k: round(float(np.mean(v)) / ppo.cfg.steps_per_env, 4)
+                        for k, v in env.term_sums.items()
+                    }
+                    metrics = RLMetrics(
+                        iteration=it,
+                        total_iterations=spec.max_iterations,
+                        fps=round(steps / max(dt, 1e-6)),
+                        env_s=round(t_env, 3),
+                        learn_s=round(dt - t_collect, 3),
+                        mean_return=float(np.mean(recent_ret)) if recent_ret else None,
+                        mean_ep_len=float(np.mean(recent_len)) if recent_len else None,
+                        policy_loss=float(stats["policy_loss"]),
+                        value_loss=float(stats["value_loss"]),
+                        entropy=float(stats["entropy"]),
+                        kl=float(stats["kl"]),
+                        lr=float(stats["lr"]),
+                        action_std=float(stats["action_std"]),
+                        mirror_loss=float(stats["mirror_loss"]),
+                        reward_terms=terms,
+                        curriculum={k: float(v) for k, v in cur.items()},
+                    )
+                    last_metrics = metrics
+                    log.write(json.dumps({
+                        "iter": metrics.iteration,
+                        "fps": metrics.fps,
+                        "env_s": metrics.env_s,
+                        "learn_s": metrics.learn_s,
+                        "mean_return": metrics.mean_return,
+                        "mean_ep_len": metrics.mean_ep_len,
+                        **stats,
+                        "terms": terms,
+                        "curriculum": cur,
+                    }) + "\n")
+                    log.flush()
+                    if on_metrics is not None:
+                        on_metrics(metrics)
+
+                    if (it + 1) % spec.save_every == 0 or it == spec.max_iterations - 1:
+                        last_ckpt = out_dir / f"model_{it}.pt"
+                        torch.save(
+                            {"model": ppo.ac.state_dict(), "opt": ppo.opt.state_dict(), "iter": it},
+                            last_ckpt,
+                        )
+                        ppo.export_onnx(str(onnx_path))
+
+            if not onnx_path.exists():
+                ppo.export_onnx(str(onnx_path))
+
+            manifest_path = out_dir / "manifest.json"
+            manifest = {
+                "schema_version": 2,
+                "model_api": 1,
+                "obs_len": 61,
+                "action_len": 14,
+                "robot": {
+                    "model": "microduck",
+                    "hw_rev": 1,
+                    "servos": "xl330-mg" if spec.metal_gears else "xl330",
+                    "control_hz": 50,
+                },
+                "name": spec.run_name,
+                "kind": "perpetual",
+                "slot": "walk",
+                "entry_pose": "standing",
+                "description": "Velocity walk trained via Physical AI Studio (duckvec Intel CPU + XPU PPO).",
+                "command": {"encoding": "constant", "idle": [0, 0, 0]},
+                "training": {
+                    "engine": self.name,
+                    "task_id": _task_id(spec.task),
+                    "run": spec.run_name,
+                    "checkpoint": last_metrics.iteration if last_metrics else 0,
+                    "exported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                },
+            }
+            manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+            ov_xml = _export_openvino_ir(onnx_path, out_dir) if spec.export_openvino else None
+            return RLExportArtifacts(
+                output_dir=out_dir,
+                onnx_path=onnx_path,
+                manifest_path=manifest_path,
+                checkpoint_path=last_ckpt,
+                openvino_xml_path=ov_xml,
+                final_metrics=last_metrics,
+            )
+        finally:
+            env.close()
+
+    def evaluate(self, onnx_path: Path, spec: RLTaskSpec) -> dict[str, Any]:
+        from intel.rl.evaluate import evaluate as eval_policy
+
+        return eval_policy(str(onnx_path), envs=min(spec.num_envs, 64), dr=spec.domain_randomization)

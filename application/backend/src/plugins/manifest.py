@@ -23,7 +23,7 @@ class ManifestRobot(BaseModel):
 
     type: str = Field(..., description="Stable robot type identifier")
     display_name: str = Field(..., description="Human-readable robot type label")
-    role: Literal["follower", "leader"] = Field(..., description="Default robot role")
+    role: Literal["follower", "leader", "autonomous"] = Field(..., description="Default robot role")
 
 
 class PluginManifestEntry(BaseModel):

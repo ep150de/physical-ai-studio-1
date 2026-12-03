@@ -9,6 +9,7 @@ from schemas.base import BaseIDModel, UTCDatetime
 
 class JobType(StrEnum):
     TRAINING = "training"
+    RL_TRAINING = "rl_training"
     DATASET_IMPORT = "dataset_import"
 
 

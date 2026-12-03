@@ -20,7 +20,7 @@ class RobotZeroCalibrationResponse(BaseModel):
 class RobotCatalogDefinitionResponse(BaseModel):
     type: str = Field(..., description="Stable backend robot type identifier")
     display_name: str = Field(..., description="Human-readable robot type label")
-    role: Literal["follower", "leader"] = Field(..., description="Default robot role")
+    role: Literal["follower", "leader", "autonomous"] = Field(..., description="Default robot role")
     urdf_path: str = Field(description="URDF URL used by the UI model loader")
     package_map: dict[str, str] = Field(default_factory=dict, description="URDF package name to URL prefix map")
     joint_map: dict[str, list[str]] = Field(

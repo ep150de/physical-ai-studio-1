@@ -107,5 +107,19 @@
     "repo_url": "https://github.com/openvinotoolkit/physicalai",
     "install_source": "physicalai-lerobot-plugin>=0.4.1",
     "robots": []
+  },
+  {
+    "id": "physicalai-microduck-plugin",
+    "name": "Pollen Robotics MicroDuck Plugin",
+    "description": "Autonomous bipedal MicroDuck robot integration (onboard 50 Hz ONNX policy via robotctl + RL simulation).",
+    "repo_url": "https://github.com/intel-sandbox/microduck-rl-intel",
+    "install_source": "physicalai-microduck-plugin>=0.1.0",
+    "robots": [
+      {
+        "type": "MicroDuck_Biped",
+        "display_name": "Pollen Robotics MicroDuck",
+        "role": "autonomous"
+      }
+    ]
   }
 ]
