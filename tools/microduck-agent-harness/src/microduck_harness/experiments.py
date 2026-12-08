@@ -83,6 +83,10 @@ def run_experiment(
     metal_gears: bool = True,
     mirror_loss_coeff: float = 0.5,
     export_openvino: bool = False,
+    resume_checkpoint: Path | None = None,
+    warm_start: bool = False,
+    w_overrides: dict[str, float] | None = None,
+    max_action_rate_w: float | None = None,
     parent_run_id: str | None = None,
     hypothesis: str = "",
 ) -> dict[str, Any]:
@@ -105,6 +109,10 @@ def run_experiment(
         "metal_gears": metal_gears,
         "mirror_loss_coeff": mirror_loss_coeff,
         "export_openvino": export_openvino,
+        "resume_checkpoint": str(resume_checkpoint) if resume_checkpoint else None,
+        "warm_start": warm_start,
+        "w_overrides": w_overrides or {},
+        "max_action_rate_w": max_action_rate_w,
     }
     config_diff: dict[str, dict[str, Any]] = {}
     if parent_run_id:
@@ -137,9 +145,15 @@ def run_experiment(
         curriculum=curriculum,
         metal_gears=metal_gears,
         mirror_loss_coeff=mirror_loss_coeff,
+        resume_checkpoint=Path(resume_checkpoint) if resume_checkpoint else None,
         output_dir=out_dir,
         run_name=run_id,
         export_openvino=export_openvino,
+        extra={
+            "warm_start": warm_start,
+            "w_overrides": w_overrides or {},
+            "max_action_rate_w": max_action_rate_w,
+        },
     )
     engine = MicroDuckRLEngine()
     try:
