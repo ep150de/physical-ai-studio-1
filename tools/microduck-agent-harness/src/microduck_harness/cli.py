@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None) -> None:
     p_run.add_argument("--envs", type=int, default=1024)
     p_run.add_argument("--iters", type=int, default=500)
     p_run.add_argument("--device", default="auto")
+    p_run.add_argument("--resume", type=Path, default=None)
+    p_run.add_argument("--warm-start", action="store_true")
+    p_run.add_argument("--lin-vel-w", type=float, default=None, help="Override track_linear_velocity reward weight")
+    p_run.add_argument("--ang-vel-w", type=float, default=None, help="Override track_angular_velocity reward weight")
+    p_run.add_argument("--max-action-rate-w", type=float, default=None, help="Cap action_rate_l2 penalty (e.g. -0.3)")
     p_run.add_argument("--parent", default=None)
     p_run.add_argument("--hypothesis", default="")
 
@@ -62,9 +67,17 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "probe":
         out = probe_hardware()
     elif a.cmd == "run":
+        w_ov = {}
+        if a.lin_vel_w is not None:
+            w_ov["track_linear_velocity"] = a.lin_vel_w
+        if a.ang_vel_w is not None:
+            w_ov["track_angular_velocity"] = a.ang_vel_w
         out = run_experiment(
             root_dir=a.root, run_id=a.run_id, task=a.task, num_envs=a.envs,
-            max_iterations=a.iters, device=a.device, parent_run_id=a.parent, hypothesis=a.hypothesis,
+            max_iterations=a.iters, device=a.device, resume_checkpoint=a.resume,
+            warm_start=a.warm_start, w_overrides=w_ov or None,
+            max_action_rate_w=a.max_action_rate_w,
+            parent_run_id=a.parent, hypothesis=a.hypothesis,
         )
     elif a.cmd == "telemetry":
         out = query_telemetry(a.run_dir, last_n=a.last_n)

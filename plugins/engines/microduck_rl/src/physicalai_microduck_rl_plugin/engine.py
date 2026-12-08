@@ -76,6 +76,9 @@ class MicroDuckRLEngine(RLEngine):
             curriculum=spec.curriculum,
             metal_gears=spec.metal_gears,
         )
+        for rk, rv in (spec.extra.get("w_overrides") or {}).items():
+            cfg.w[rk] = float(rv)
+        max_ar_w = spec.extra.get("max_action_rate_w")
         env = DuckVecEnv(spec.num_envs, cfg, seed=spec.seed, num_threads=threads)
         try:
             obs = env.reset()
@@ -92,8 +95,16 @@ class MicroDuckRLEngine(RLEngine):
             if spec.resume_checkpoint is not None:
                 ck = torch.load(spec.resume_checkpoint, map_location=ppo.device)
                 ppo.ac.load_state_dict(ck["model"])
-                ppo.opt.load_state_dict(ck["opt"])
-                start_iter = int(ck["iter"]) + 1
+                if spec.extra.get("warm_start", False):
+                    # Cross-task warm-start (MICRODUCK_WARM_START=1): keep weights & normalizers,
+                    # reset iter counter, refresh exploration std floor, and use fresh Adam state.
+                    min_std = float(spec.extra.get("warm_start_min_std", 0.35))
+                    with torch.no_grad():
+                        ppo.ac.log_std.clamp_(min=float(np.log(min_std)))
+                    start_iter = 0
+                else:
+                    ppo.opt.load_state_dict(ck["opt"])
+                    start_iter = int(ck["iter"]) + 1
 
             dev = ppo.device
             to = lambda x: torch.as_tensor(x, device=dev)  # noqa: E731
@@ -109,6 +120,9 @@ class MicroDuckRLEngine(RLEngine):
                     if cancel_event is not None and cancel_event.is_set():
                         break
                     cur = env.set_iteration(it)
+                    if max_ar_w is not None and env.action_rate_weight < float(max_ar_w):
+                        env.action_rate_weight = float(max_ar_w)
+                        cur["action_rate_w"] = env.action_rate_weight
                     t0 = time.perf_counter()
                     t_env = 0.0
                     env.term_sums = {}
