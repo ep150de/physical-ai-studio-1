@@ -59,6 +59,7 @@ class MicroDuckRLEngine(RLEngine):
     ) -> RLExportArtifacts:
         from intel.duckvec.env import DuckVecEnv, VelocityTaskCfg
         from intel.rl.ppo import PPO, PPOCfg
+        from intel.rl.rollout import AsyncRolloutCollector, HybridRolloutCollector
 
         if spec.task not in self.supported_tasks:
             msg = f"Unsupported task {spec.task!r}; expected one of {self.supported_tasks}"
@@ -83,13 +84,20 @@ class MicroDuckRLEngine(RLEngine):
         try:
             obs = env.reset()
             cobs = env.critic_observation()
+            rollout_mode = str(spec.extra.get("rollout_mode", "hybrid"))
+            amp_bf16 = bool(spec.extra.get("amp_bf16", device == "xpu"))
             ppo = PPO(
                 env.obs_dim,
                 env.critic_dim,
                 env.act_dim,
                 spec.num_envs,
                 device,
-                PPOCfg(mirror_loss_coeff=spec.mirror_loss_coeff),
+                PPOCfg(mirror_loss_coeff=spec.mirror_loss_coeff, amp_bf16=amp_bf16),
+            )
+            collector = (
+                HybridRolloutCollector(env, ppo)
+                if rollout_mode == "hybrid"
+                else AsyncRolloutCollector(env, ppo)
             )
             start_iter = 0
             if spec.resume_checkpoint is not None:
@@ -124,18 +132,15 @@ class MicroDuckRLEngine(RLEngine):
                         env.action_rate_weight = float(max_ar_w)
                         cur["action_rate_w"] = env.action_rate_weight
                     t0 = time.perf_counter()
-                    t_env = 0.0
                     env.term_sums = {}
-                    for _ in range(ppo.cfg.steps_per_env):
-                        act = ppo.act_(to(obs), to(cobs))
-                        te = time.perf_counter()
-                        obs, rew, done, info = env.step(act.cpu().numpy().astype(np.float64))
-                        t_env += time.perf_counter() - te
-                        cobs = env.critic_observation()
-                        term_cobs = to(info["terminal_cobs"]) if info["terminal_cobs"] is not None else None
-                        ppo.record(to(rew), to(done), to(info["timeout"]), term_cobs)
-                        recent_ret.extend(info["episode_return"].tolist())
-                        recent_len.extend(info["episode_len"].tolist())
+                    if rollout_mode == "hybrid":
+                        obs, cobs, r_ret, r_len, t_env = collector.collect(obs, cobs)
+                    elif rollout_mode == "async":
+                        obs, cobs, r_ret, r_len, t_env = collector.collect_async(obs, cobs)
+                    else:
+                        obs, cobs, r_ret, r_len, t_env = collector.collect_sync(obs, cobs)
+                    recent_ret.extend(r_ret)
+                    recent_len.extend(r_len)
 
                     t_collect = time.perf_counter() - t0
                     stats = ppo.update(to(cobs))
@@ -230,6 +235,8 @@ class MicroDuckRLEngine(RLEngine):
                 final_metrics=last_metrics,
             )
         finally:
+            if "collector" in locals():
+                collector.close()
             env.close()
 
     def evaluate(self, onnx_path: Path, spec: RLTaskSpec) -> dict[str, Any]:
