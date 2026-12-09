@@ -25,9 +25,55 @@ class ModelMetricsService:
         return Path(model.path) / "version_0" / "metrics.csv"
 
     async def get_model_job_metrics_path(self, job: Job) -> Path:
+        if job.type == JobType.RL_TRAINING:
+            return (
+                Path(self.settings.data_dir)
+                / "projects"
+                / str(job.project_id)
+                / "rl_runs"
+                / str(job.id)
+                / "log.jsonl"
+            )
         if job.type != JobType.TRAINING:
             raise InvalidResourceError(ResourceType.JOB, f"{str(job.id)} {job.type} is not of type {JobType.TRAINING}")
         return self.settings.cache_dir / str(job.id) / "version_0" / "metrics.csv"
+
+    @classmethod
+    async def tail_rl_jsonl_file(cls, path: Path) -> AsyncGenerator[ServerSentEvent]:
+        """Async generator that live-tails an RL log.jsonl file and yields SSE metric rows."""
+        try:
+            async with await anyio.open_file(path, encoding="utf-8") as f:
+                yield ServerSentEvent(event="issues", data="[]")
+                while True:
+                    line = await f.readline()
+                    if not line:
+                        await asyncio.sleep(0.5)
+                        continue
+                    line = line.strip()
+                    if not line:
+                        continue
+                    raw = json.loads(line)
+                    terms = raw.get("terms") or {}
+                    data = {
+                        "step": raw.get("iter", 0),
+                        "epoch": raw.get("iter", 0),
+                        "train_loss": raw.get("policy_loss"),
+                        "val_loss": raw.get("value_loss"),
+                        "lr-AdamW": raw.get("lr"),
+                        "mean_return": raw.get("mean_return"),
+                        "mean_ep_len": raw.get("mean_ep_len"),
+                        "fps": raw.get("fps"),
+                        "kl": raw.get("kl"),
+                        "action_std": raw.get("action_std"),
+                        "track_linear_velocity": terms.get("track_linear_velocity"),
+                        "upright": terms.get("upright"),
+                        "air_time": terms.get("air_time"),
+                    }
+                    yield ServerSentEvent(data=json.dumps(data))
+        except asyncio.CancelledError:
+            logger.debug(f"SSE RL log stream cancelled for {path}")
+        except GeneratorExit:
+            logger.debug(f"SSE RL log stream closed for {path}")
 
     @classmethod
     async def tail_csv_file(cls, path: Path) -> AsyncGenerator[ServerSentEvent]:

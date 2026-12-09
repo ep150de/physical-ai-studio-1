@@ -25,8 +25,14 @@ def _resolve_device(requested: str) -> str:
 
 
 def _task_id(task: str) -> str:
-    terrain = "Rough" if "rough" in task else "Flat"
     bl = "-Backlash" if "backlash" in task else ""
+    if task.startswith("standup"):
+        return f"Duckvec-StandUp-Flat{bl}-MicroDuck"
+    if task.startswith("velstand"):
+        return f"Duckvec-VelStand-Flat{bl}-MicroDuck"
+    if task.startswith("sitstand"):
+        return f"Duckvec-SitStand-Flat{bl}-MicroDuck"
+    terrain = "Rough" if "rough" in task else "Flat"
     return f"Duckvec-Velocity-{terrain}{bl}-MicroDuck"
 
 
@@ -48,6 +54,12 @@ class MicroDuckRLEngine(RLEngine):
         "velocity_backlash",
         "velocity_rough",
         "velocity_rough_backlash",
+        "standup",
+        "standup_backlash",
+        "velstand",
+        "velstand_backlash",
+        "sitstand",
+        "sitstand_backlash",
     )
 
     def run(
@@ -198,6 +210,14 @@ class MicroDuckRLEngine(RLEngine):
                 ppo.export_onnx(str(onnx_path))
 
             manifest_path = out_dir / "manifest.json"
+            is_sitstand = spec.task.startswith("sitstand")
+            slot = "sitstand" if is_sitstand else ("stand" if spec.task.startswith("standup") else "walk")
+            kind = "scripted" if is_sitstand else "perpetual"
+            cmd_meta = (
+                {"encoding": "posture_flag", "slot": "twist[0]", "stand": 0.0, "sit": 1.0}
+                if is_sitstand
+                else {"encoding": "constant", "idle": [0, 0, 0]}
+            )
             manifest = {
                 "schema_version": 2,
                 "model_api": 1,
@@ -210,11 +230,11 @@ class MicroDuckRLEngine(RLEngine):
                     "control_hz": 50,
                 },
                 "name": spec.run_name,
-                "kind": "perpetual",
-                "slot": "walk",
+                "kind": kind,
+                "slot": slot,
                 "entry_pose": "standing",
-                "description": "Velocity walk trained via Physical AI Studio (duckvec Intel CPU + XPU PPO).",
-                "command": {"encoding": "constant", "idle": [0, 0, 0]},
+                "description": f"{spec.task} trained via Physical AI Studio (duckvec Intel CPU + XPU PPO).",
+                "command": cmd_meta,
                 "training": {
                     "engine": self.name,
                     "task_id": _task_id(spec.task),

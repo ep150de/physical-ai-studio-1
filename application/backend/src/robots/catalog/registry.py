@@ -178,6 +178,19 @@ class RobotCatalogRegistry(RobotCatalogRegistryProtocol):
                     continue
                 self._plugin_distributions[robot_type] = distribution_name
 
+        # Fallback: register the in-repo MicroDuck plugin if importable even when
+        # running from a source checkout before `uv sync` installs entry points.
+        if "MicroDuck_Biped" not in self._definitions:
+            try:
+                from physicalai_microduck_plugin import register as register_microduck
+
+                register_microduck(self)
+                self._plugin_distributions["MicroDuck_Biped"] = "physicalai-microduck-plugin"
+            except ImportError:
+                pass
+            except Exception:
+                logger.exception("Fallback MicroDuck catalog registration failed")
+
     def get_robot_adapter(self) -> TypeAdapter:
         if self._robot_adapter is None:
             self._robot_adapter = TypeAdapter(self.make_robot_type())

@@ -10,9 +10,11 @@ from api.dependencies import get_event_processor_ws, get_job_service, get_model_
 from core.scheduler import Scheduler
 from core.security import require_aws_feature_active
 from schemas import Job
+from schemas.base_job import JobType
 from schemas.job import RemoteTrainJobPayload, TrainJob, TrainJobPayload
 from schemas.job_response import JobResponse, job_response
 from schemas.operational_issue import OperationalIssue
+from schemas.rl_job import RLTrainJobPayload
 from services import JobService, ModelMetricsService
 from services.aws_auth_service import AwsAuthenticationRequiredError, operational_authentication_issue
 from services.event_processor import EventProcessor, EventType
@@ -58,6 +60,15 @@ async def submit_train_job(
         return JSONResponse(status_code=400, content=operational_authentication_issue(error.issue).model_dump())
 
 
+@router.post(":rl_train", response_model=JobResponse)
+async def submit_rl_train_job(
+    job_service: Annotated[JobService, Depends(get_job_service)],
+    payload: Annotated[RLTrainJobPayload, Body()],
+) -> Job:
+    """Endpoint to submit a headless vectorized RL training job (no dataset required)."""
+    return await job_service.submit_rl_train_job(payload=payload)
+
+
 @router.post("/{job_id}:interrupt")
 async def interrupt_job(
     job_id: UUID,
@@ -80,6 +91,8 @@ async def get_model_job_metrics(
     job = await job_service.get_job_by_id(job_id)
     metrics_path = await model_metrics_service.get_model_job_metrics_path(job)
     if metrics_path.exists():
+        if job.type == JobType.RL_TRAINING:
+            return EventSourceResponse(model_metrics_service.tail_rl_jsonl_file(metrics_path))
         return EventSourceResponse(model_metrics_service.tail_csv_file(metrics_path))
     if (
         isinstance(job, TrainJob)

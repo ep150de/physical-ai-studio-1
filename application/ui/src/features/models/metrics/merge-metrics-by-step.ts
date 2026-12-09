@@ -3,17 +3,41 @@
 
 import { MetricsEntry } from './types';
 
-type MergedFields = Required<Omit<MetricsEntry, 'step'>>;
+type CoreMetricFields = {
+    epoch: number | null;
+    train_loss: number | null;
+    val_loss: number | null;
+    'lr-AdamW': number | null;
+};
+
+const RL_METRIC_KEYS = [
+    'mean_return',
+    'mean_ep_len',
+    'fps',
+    'kl',
+    'action_std',
+    'track_linear_velocity',
+    'upright',
+    'air_time',
+] as const;
 
 const coalesce = <T>(current: T | null | undefined, incoming: T | null | undefined): T | null =>
     incoming ?? current ?? null;
 
-const mergeFields = (current: MetricsEntry, incoming: MetricsEntry): MergedFields => ({
-    epoch: coalesce(current.epoch, incoming.epoch),
-    train_loss: coalesce(current.train_loss, incoming.train_loss),
-    val_loss: coalesce(current.val_loss, incoming.val_loss),
-    'lr-AdamW': coalesce(current['lr-AdamW'], incoming['lr-AdamW']),
-});
+const mergeFields = (current: MetricsEntry, incoming: MetricsEntry): Omit<MetricsEntry, 'step'> => {
+    const merged: CoreMetricFields & Partial<MetricsEntry> = {
+        epoch: coalesce(current.epoch, incoming.epoch),
+        train_loss: coalesce(current.train_loss, incoming.train_loss),
+        val_loss: coalesce(current.val_loss, incoming.val_loss),
+        'lr-AdamW': coalesce(current['lr-AdamW'], incoming['lr-AdamW']),
+    };
+    for (const key of RL_METRIC_KEYS) {
+        if (current[key] !== undefined || incoming[key] !== undefined) {
+            merged[key] = coalesce(current[key], incoming[key]);
+        }
+    }
+    return merged;
+};
 
 /**
  * Folds a batch of raw metric entries into an existing step -> entry map,

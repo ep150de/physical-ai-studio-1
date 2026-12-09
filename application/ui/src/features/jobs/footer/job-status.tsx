@@ -4,9 +4,11 @@ import { Flex, ProgressCircle, Text, View } from '@geti-ui/ui';
 import useWebSocket from 'react-use-websocket';
 
 import { fetchClient } from '../../../api/client';
-import { SchemaTrainJob } from '../../../api/openapi-spec';
+import { SchemaRlTrainJob, SchemaTrainJob } from '../../../api/openapi-spec';
 
-const TrainingJobStatus = ({ job }: { job: SchemaTrainJob }) => {
+type ActiveTrainingJob = SchemaTrainJob | SchemaRlTrainJob;
+
+const TrainingJobStatus = ({ job }: { job: ActiveTrainingJob }) => {
     if (job?.status !== 'pending' && job?.status !== 'running') {
         return null;
     }
@@ -42,13 +44,13 @@ const TrainingJobStatus = ({ job }: { job: SchemaTrainJob }) => {
 };
 
 export const JobStatus = () => {
-    const [job, setJob] = useState<null | SchemaTrainJob>(null);
+    const [job, setJob] = useState<null | ActiveTrainingJob>(null);
 
     const onMessage = ({ data }: WebSocketEventMap['message']) => {
         const message_data = JSON.parse(data);
 
         if (message_data.event === 'JOB_UPDATE') {
-            setJob(message_data.data as SchemaTrainJob);
+            setJob(message_data.data as ActiveTrainingJob);
         }
     };
 
@@ -57,7 +59,7 @@ export const JobStatus = () => {
         onMessage: (event: WebSocketEventMap['message']) => onMessage(event),
     });
 
-    if (job?.type === 'training') {
+    if (job?.type === 'training' || job?.type === 'rl_training') {
         return <TrainingJobStatus job={job} />;
     }
 

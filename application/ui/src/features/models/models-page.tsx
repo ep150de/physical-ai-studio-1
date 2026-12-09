@@ -10,8 +10,10 @@ import { useProjectId } from '../projects/use-project';
 import { JobList } from './job-table/job-list';
 import { ModelsList } from './models-table/models-list';
 import { NoModelsPlaceholder } from './no-models-placeholder';
+import { RLJobsList } from './rl-jobs/rl-jobs-list';
 import { SchemaTrainJob, TrainModelDialog } from './train-model-dialog/train-model-dialog';
-import { useProjectTrainingJobs } from './use-project-training-jobs';
+import { TrainRLPolicyDialog } from './train-rl-dialog/train-rl-dialog';
+import { useProjectRLTrainingJobs, useProjectTrainingJobs } from './use-project-training-jobs';
 
 const isActiveJob = (job: SchemaTrainJob) => job.status === 'running' || job.status === 'pending';
 
@@ -22,6 +24,7 @@ export const ModelsPage = () => {
     });
 
     const jobs = useProjectTrainingJobs(project_id);
+    const rlJobs = useProjectRLTrainingJobs(project_id);
     const activeJobs = jobs.filter(isActiveJob);
 
     const [retrainModel, setRetrainModel] = useState<SchemaModel | null>(null);
@@ -39,7 +42,7 @@ export const ModelsPage = () => {
 
     const hasModels = models.length > 0;
 
-    const showIllustratedMessage = !hasModels && activeJobs.length === 0;
+    const showIllustratedMessage = !hasModels && activeJobs.length === 0 && rlJobs.length === 0;
 
     return (
         <View height='100%' padding={'size-300'} UNSAFE_style={{ overflowY: 'auto' }}>
@@ -48,7 +51,18 @@ export const ModelsPage = () => {
                     <NoModelsPlaceholder onJobCreated={addJob} />
                 ) : (
                     <Flex direction={'column'} flex={1} gap={'size-300'} minHeight={0}>
-                        <Flex justifyContent={'end'} alignItems={'center'}>
+                        <Flex justifyContent={'end'} alignItems={'center'} gap={'size-150'}>
+                            <DialogTrigger>
+                                <Button variant='secondary'>Train RL policy</Button>
+                                {(close) => (
+                                    <TrainRLPolicyDialog
+                                        close={(job) => {
+                                            if (job) addJob(job);
+                                            close();
+                                        }}
+                                    />
+                                )}
+                            </DialogTrigger>
                             <DialogTrigger>
                                 <Button variant='accent'>Train model</Button>
                                 {(close) => (
@@ -77,6 +91,12 @@ export const ModelsPage = () => {
                                 jobs={activeJobs}
                                 onViewLogs={(job) => {
                                     setLogsSourceId(job.id);
+                                }}
+                            />
+                            <RLJobsList
+                                jobs={rlJobs}
+                                onViewLogs={(jobId) => {
+                                    setLogsSourceId(jobId);
                                 }}
                             />
                             {hasModels && (

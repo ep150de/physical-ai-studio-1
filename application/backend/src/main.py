@@ -24,6 +24,7 @@ from api.project import router as project_router
 from api.project_camera import router as project_cameras_router
 from api.remote_servers import router as remote_servers_router
 from api.remote_trainers import router as remote_trainers_router
+from api.rl import router as rl_router
 from api.robot_catalog import router as robot_catalog_router
 from api.robot_observations import router as robot_observations_router
 from api.robot_setup import router as robot_setup_router
@@ -52,6 +53,7 @@ app = FastAPI(
 app.include_router(project_router)
 app.include_router(project_robots_router)
 app.include_router(robot_catalog_router)
+app.include_router(rl_router)
 app.include_router(project_cameras_router)
 app.include_router(robot_setup_router)
 app.include_router(robot_zero_calibration_router)

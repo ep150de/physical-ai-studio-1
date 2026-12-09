@@ -10,6 +10,7 @@ from schemas.dataset_import_job import DatasetImportJobPayload
 from schemas.job import Job as InternalJob
 from schemas.job import LocalTrainJobPayload, TrainingTarget, TrainJobPayloadBase
 from schemas.operational_issue import OperationalIssue
+from schemas.rl_job import RLTrainJobPayload
 
 
 class RemoteTrainJobPayloadResponse(TrainJobPayloadBase):
@@ -32,9 +33,10 @@ class JobResponseBase(BaseJob):
     def from_worker_job(cls, value: Any) -> Any:
         from schemas.job import DatasetImportJob as InternalDatasetImportJob
         from schemas.job import TrainJob as InternalTrainJob
+        from schemas.rl_job import RLTrainJob as InternalRLTrainJob
         from services.aws_auth_service import operational_authentication_issue
 
-        if not isinstance(value, (InternalTrainJob, InternalDatasetImportJob)):
+        if not isinstance(value, (InternalTrainJob, InternalDatasetImportJob, InternalRLTrainJob)):
             return value
         data = value.model_dump(mode="json")
         issue = getattr(value.payload, "authentication_issue", None)
@@ -61,10 +63,17 @@ class DatasetImportJob(JobResponseBase):
     payload: DatasetImportJobPayload
 
 
-JobResponse = Annotated[TrainJob | DatasetImportJob, Field(discriminator="type")]
-JOB_RESPONSE_ADAPTER: TypeAdapter[TrainJob | DatasetImportJob] = TypeAdapter(JobResponse)
+class RLTrainJob(JobResponseBase):
+    """Reinforcement Learning training job API response."""
+
+    type: Literal[JobType.RL_TRAINING] = JobType.RL_TRAINING  # type: ignore[valid-type]
+    payload: RLTrainJobPayload
 
 
-def job_response(job: InternalJob) -> TrainJob | DatasetImportJob:
+JobResponse = Annotated[TrainJob | DatasetImportJob | RLTrainJob, Field(discriminator="type")]
+JOB_RESPONSE_ADAPTER: TypeAdapter[TrainJob | DatasetImportJob | RLTrainJob] = TypeAdapter(JobResponse)
+
+
+def job_response(job: InternalJob) -> TrainJob | DatasetImportJob | RLTrainJob:
     """Use the HTTP response contract for WebSocket snapshots as well."""
     return JOB_RESPONSE_ADAPTER.validate_python(job, from_attributes=True)

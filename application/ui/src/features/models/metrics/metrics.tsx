@@ -180,6 +180,74 @@ export const JobMetricsContent = ({ jobId }: { jobId: string }) => {
     );
 };
 
+export const RLJobMetricsContent = ({ jobId }: { jobId: string }) => {
+    const query = useJobMetrics(jobId);
+    const metricsData = useMemo(() => query.data ?? [], [query.data]);
+
+    const metrics: MetricSeries[] = [
+        {
+            title: 'Mean episode return',
+            xLabel: 'Iteration',
+            yLabel: 'Return',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry.mean_return,
+            color: 'var(--moss-tint-1)',
+            formatY: (y) => lossFormatter.format(y),
+        },
+        {
+            title: 'Mean episode length',
+            xLabel: 'Iteration',
+            yLabel: 'Steps',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry.mean_ep_len,
+            color: 'var(--energy-blue)',
+            formatY: (y) => y.toFixed(1),
+        },
+        {
+            title: 'Velocity tracking reward',
+            xLabel: 'Iteration',
+            yLabel: 'Score',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry.track_linear_velocity,
+            color: 'var(--moss-tint-1)',
+            formatY: (y) => y.toFixed(3),
+        },
+        {
+            title: 'Upright posture',
+            xLabel: 'Iteration',
+            yLabel: 'Score',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry.upright,
+            color: 'var(--coral)',
+            formatY: (y) => y.toFixed(3),
+        },
+        {
+            title: 'Throughput (env steps/s)',
+            xLabel: 'Iteration',
+            yLabel: 'FPS',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry.fps,
+            formatY: (y) => Math.round(y).toLocaleString(),
+        },
+        {
+            title: 'Learning rate',
+            xLabel: 'Iteration',
+            yLabel: 'LR',
+            data: metricsData,
+            getX: (entry) => entry.step,
+            getY: (entry) => entry['lr-AdamW'],
+            formatY: (y) => learningRateFormatter.format(y),
+        },
+    ];
+
+    return <MetricsView series={metrics} isLoading={query.isLoading && query.issues.length === 0} />;
+};
+
 const useModelMetrics = (modelId: string) => {
     return useQuery({
         queryKey: getQueryKey(['get', '/api/models/{model_id}/metrics', { params: { path: { model_id: modelId } } }]),
