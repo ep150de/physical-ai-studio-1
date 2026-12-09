@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     p_run.add_argument("--lin-vel-w", type=float, default=None, help="Override track_linear_velocity reward weight")
     p_run.add_argument("--ang-vel-w", type=float, default=None, help="Override track_angular_velocity reward weight")
     p_run.add_argument("--max-action-rate-w", type=float, default=None, help="Cap action_rate_l2 penalty (e.g. -0.3)")
+    p_run.add_argument("--export-openvino", action="store_true", help="Also export OpenVINO IR (.xml/.bin)")
     p_run.add_argument("--parent", default=None)
     p_run.add_argument("--hypothesis", default="")
 
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> None:
             root_dir=a.root, run_id=a.run_id, task=a.task, num_envs=a.envs,
             max_iterations=a.iters, device=a.device, resume_checkpoint=a.resume,
             warm_start=a.warm_start, w_overrides=w_ov or None,
-            max_action_rate_w=a.max_action_rate_w,
+            max_action_rate_w=a.max_action_rate_w, export_openvino=a.export_openvino,
             parent_run_id=a.parent, hypothesis=a.hypothesis,
         )
     elif a.cmd == "telemetry":
