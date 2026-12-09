@@ -10,7 +10,13 @@ import { URDFRobot } from 'urdf-loader';
 
 import { useContainerSize } from '../../../components/zoom/use-container-size';
 import { useRobotCatalogDefinitionQuery } from '../robot-catalog.hooks';
-import { mapJointToURDFJoint, RobotModelConfig, robotModelPath, useLoadModelQuery } from './../robot-models-context';
+import {
+    mapJointToURDFJoint,
+    MICRODUCK_HOME_POSE,
+    RobotModelConfig,
+    robotModelPath,
+    useLoadModelQuery,
+} from './../robot-models-context';
 import { RobotViewerScene, SCENE_COLORS, useConfigureModelShadows } from './../robot-viewer-scene';
 
 import classes from './robot-viewer.module.css';
@@ -126,7 +132,10 @@ export const RobotViewer = ({ robot = { type: 'SO101_Follower' }, featureValues,
     const size = useContainerSize(ref);
 
     useEffect(() => {
-        if (featureValues !== undefined && featureNames !== undefined && model !== undefined) {
+        if (model === undefined) {
+            return;
+        }
+        if (featureValues !== undefined && featureNames !== undefined) {
             featureNames.forEach((_, index) => {
                 mapJointToURDFJoint(
                     {
@@ -137,6 +146,15 @@ export const RobotViewer = ({ robot = { type: 'SO101_Follower' }, featureValues,
                     jointMap,
                     robot
                 );
+            });
+            return;
+        }
+        // Static 3D preview: pose MicroDuck in its natural standing HOME stance.
+        if (robot.type === 'MicroDuck_Biped') {
+            Object.entries(MICRODUCK_HOME_POSE).forEach(([jointName, rad]) => {
+                if (model.joints[jointName]) {
+                    model.setJointValue(jointName, rad);
+                }
             });
         }
     }, [featureValues, featureNames, model, jointMap, robot]);
