@@ -161,17 +161,25 @@ class _MicroDuckCatalogStub:
 
 def build_catalog_definition() -> Any:
     """Build the RobotCatalogDefinition for Pollen Robotics MicroDuck."""
-    joint_map = {joint: [joint] for joint in MICRODUCK_JOINTS}
-    try:
-        from physicalai_studio_plugin import RobotCatalogDefinition
+    from .urdf_gen import microduck_joint_map, resolve_microduck_asset_root
 
+    joint_map = microduck_joint_map()
+    try:
+        from physicalai_studio_plugin import RobotAsset, RobotCatalogDefinition
+
+        asset = RobotAsset(
+            urdf_relative_path=Path("microduck/microduck.urdf"),
+            packages={"microduck": Path("microduck")},
+            joint_map=joint_map,
+            root_resolver=resolve_microduck_asset_root,
+        )
         return RobotCatalogDefinition(
             type="MicroDuck_Biped",
             display_name="Pollen Robotics MicroDuck",
             role="autonomous",
             robot_payload=MicroDuckPayload,
             probe=MicroDuckProbe(),
-            asset=None,
+            asset=asset,
         )
     except ImportError:
         return _MicroDuckCatalogStub(

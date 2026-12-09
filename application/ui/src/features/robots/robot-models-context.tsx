@@ -10,6 +10,26 @@ import { SchemaRobot, SchemaRobotType } from './robot-types';
 
 export type RobotModelConfig = Pick<SchemaRobot, 'type'> & Partial<Pick<SchemaRobot, 'payload'>>;
 
+/** Standing HOME pose (radians) matching Pollen Robotics' duck_control::DEFAULT_POSITION. */
+export const MICRODUCK_HOME_POSE: Record<string, number> = {
+    left_hip_yaw: 0.0,
+    left_hip_roll: -0.0873,
+    left_hip_pitch: -0.4579,
+    left_knee: -0.0049,
+    left_ankle: 0.453,
+    neck_pitch: 0.3491,
+    head_pitch: 0.3491,
+    head_yaw: 0.0,
+    head_roll: 0.0,
+    right_hip_yaw: 0.0,
+    right_hip_roll: 0.0873,
+    right_hip_pitch: 0.4579,
+    right_knee: 0.0049,
+    right_ankle: -0.453,
+};
+
+const isRadiansRobot = (robot?: RobotModelConfig) => robot?.type === 'MicroDuck_Biped';
+
 const isNormalizedSO101Robot = (robot?: RobotModelConfig) => {
     if (robot === undefined || robot.payload === undefined) {
         return false;
@@ -52,6 +72,11 @@ export const mapJointToURDFJoint = (
             const { lower, upper } = modelJoint.limit;
             const value = lerp(lower, upper, clamp(fraction, 0, 1));
             model.setJointValue(modelJointName, value);
+            return;
+        }
+
+        if (isRevolute && isRadiansRobot(robot)) {
+            model.setJointValue(modelJointName, joint.value);
             return;
         }
 

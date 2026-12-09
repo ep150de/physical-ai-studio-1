@@ -6,6 +6,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
+import { SchemaRlTrainJobPayloadOutput } from '../../../api/openapi-spec';
 import { http } from '../../../api/utils';
 import { server } from '../../../msw-node-setup';
 import { render } from '../../../test-utils/render';
@@ -16,7 +17,7 @@ const PROJECT_ID = '11111111-1111-1111-1111-111111111111';
 
 describe('TrainRLPolicyDialog & RLJobsList', () => {
     it('loads RL tasks and submits a MicroDuck RL training job with no dataset', async () => {
-        let submittedBody: Record<string, unknown> | null = null;
+        let submittedBody: SchemaRlTrainJobPayloadOutput | null = null;
         const onClose = rs.fn();
 
         server.use(
@@ -49,7 +50,7 @@ describe('TrainRLPolicyDialog & RLJobsList', () => {
                 ])
             ),
             http.post('/api/jobs:rl_train', async ({ request }) => {
-                submittedBody = (await request.json()) as Record<string, unknown>;
+                submittedBody = (await request.json()) as SchemaRlTrainJobPayloadOutput;
                 return HttpResponse.json({
                     id: '22222222-2222-2222-2222-222222222222',
                     project_id: PROJECT_ID,
