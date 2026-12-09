@@ -29,6 +29,7 @@ from schemas.job import (
     TrainJobRequestAdapter,
     remote_job_reference,
 )
+from schemas.rl_job import RLTrainJob, RLTrainJobPayload
 from services.job_handlers import check_cloud_stop_policy, get_job_handler
 from services.remote_trainer_service import RemoteTrainerService
 from services.training_targets import get_training_target_handler
@@ -87,6 +88,18 @@ class JobService:
                 return await self.repo.save(job)
             except IntegrityError:
                 raise ResourceNotFoundError(resource_type=ResourceType.PROJECT, resource_id=payload.project_id)
+
+    async def submit_rl_train_job(self, payload: RLTrainJobPayload) -> Job:
+        """Persist a headless vectorized RL training job (no demonstration dataset required)."""
+        try:
+            job = RLTrainJob(
+                project_id=payload.project_id,
+                payload=payload,
+                message=f"RL training job submitted ({payload.task})",
+            )
+            return await self.repo.save(job)
+        except IntegrityError:
+            raise ResourceNotFoundError(resource_type=ResourceType.PROJECT, resource_id=payload.project_id)
 
     async def get_pending_train_job(self) -> Job | None:
         return await self.repo.get_pending_job_by_type(JobType.TRAINING)

@@ -70,8 +70,20 @@ export const useIsRobotRole = () => {
         return entry.role === 'leader';
     };
 
+    const isAutonomous = (robot: Pick<SchemaRobot, 'type'>) => {
+        const entry = byType.get(robot.type);
+        if (entry === undefined) {
+            throw new Error(`Missing catalog entry for robot type: ${robot.type}`);
+        }
+        return entry.role === 'autonomous';
+    };
+
+    const isPrimaryRobot = (robot: Pick<SchemaRobot, 'type'>) => isFollower(robot) || isAutonomous(robot);
+
     return {
         isFollower,
         isLeader,
+        isAutonomous,
+        isPrimaryRobot,
     };
 };

@@ -3,9 +3,9 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { SchemaDatasetImportJob, SchemaModelExportJob, SchemaTrainJob } from '../../api/openapi-spec';
+import { SchemaDatasetImportJob, SchemaModelExportJob, SchemaRlTrainJob, SchemaTrainJob } from '../../api/openapi-spec';
 
-export type SchemaJob = SchemaTrainJob | SchemaDatasetImportJob | SchemaModelExportJob;
+export type SchemaJob = SchemaTrainJob | SchemaRlTrainJob | SchemaDatasetImportJob | SchemaModelExportJob;
 
 export const JOBS_QUERY_KEY = ['get', '/api/jobs'] as const;
 

@@ -16,6 +16,7 @@ from schemas.job import (
     TrainJobPayloadBase,
 )
 from schemas.operational_issue import OperationalIssue
+from schemas.rl_job import RLTrainJobPayload
 
 
 class RemoteTrainJobPayloadResponse(TrainJobPayloadBase):
@@ -40,9 +41,10 @@ class JobResponseBase(BaseJob):
         from schemas.job import DatasetImportJob as InternalDatasetImportJob
         from schemas.job import ModelExportJob as InternalModelExportJob
         from schemas.job import TrainJob as InternalTrainJob
+        from schemas.rl_job import RLTrainJob as InternalRLTrainJob
         from services.aws_auth_service import operational_authentication_issue
 
-        if not isinstance(value, (InternalTrainJob, InternalDatasetImportJob, InternalModelExportJob)):
+        if not isinstance(value, (InternalTrainJob, InternalDatasetImportJob, InternalModelExportJob, InternalRLTrainJob)):
             return value
         data = value.model_dump(mode="json")
         issue = getattr(value.payload, "authentication_issue", None)
@@ -76,10 +78,17 @@ class ModelExportJob(JobResponseBase):
     payload: ModelExportJobPayload
 
 
-JobResponse = Annotated[TrainJob | DatasetImportJob | ModelExportJob, Field(discriminator="type")]
-JOB_RESPONSE_ADAPTER: TypeAdapter[TrainJob | DatasetImportJob | ModelExportJob] = TypeAdapter(JobResponse)
+class RLTrainJob(JobResponseBase):
+    """Reinforcement Learning training job API response."""
+
+    type: Literal[JobType.RL_TRAINING] = JobType.RL_TRAINING  # type: ignore[valid-type]
+    payload: RLTrainJobPayload
 
 
-def job_response(job: InternalJob) -> TrainJob | DatasetImportJob | ModelExportJob:
+JobResponse = Annotated[TrainJob | DatasetImportJob | ModelExportJob | RLTrainJob, Field(discriminator="type")]
+JOB_RESPONSE_ADAPTER: TypeAdapter[TrainJob | DatasetImportJob | ModelExportJob | RLTrainJob] = TypeAdapter(JobResponse)
+
+
+def job_response(job: InternalJob) -> TrainJob | DatasetImportJob | ModelExportJob | RLTrainJob:
     """Use the HTTP response contract for WebSocket snapshots as well."""
     return JOB_RESPONSE_ADAPTER.validate_python(job, from_attributes=True)

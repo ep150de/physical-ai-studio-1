@@ -108,8 +108,9 @@ export const RestartStateProvider = ({ children }: { children: ReactNode }) => {
     const restartRequired = restartRequested || health?.restart_required === true;
 
     const activeTrainingJobCount = jobs.filter(
-        (job): job is SchemaTrainJob =>
-            job.type === 'training' && (job.status === 'running' || job.status === 'pending')
+        (job) =>
+            (job.type === 'training' || job.type === 'rl_training') &&
+            (job.status === 'running' || job.status === 'pending')
     ).length;
 
     const triggerRestartRequired = () => {

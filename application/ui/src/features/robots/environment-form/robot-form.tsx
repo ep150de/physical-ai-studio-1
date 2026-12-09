@@ -81,7 +81,7 @@ export const AddRobotForm = ({
     const robotsQuery = $api.useSuspenseQuery('get', '/api/projects/{project_id}/robots', {
         params: { path: { project_id } },
     });
-    const { isFollower, isLeader } = useIsRobotRole();
+    const { isLeader, isAutonomous, isPrimaryRobot } = useIsRobotRole();
     const simulatedTypes = useSimulatedRobotTypes();
     const environment = useEnvironmentForm();
 
@@ -111,12 +111,16 @@ export const AddRobotForm = ({
 
     // Only a simulated follower has an autopilot to lead it.
     const selectedRobot = availableRobots.find(({ id }) => id === selectedRobotId);
+    const selectedIsAutonomous = selectedRobot !== undefined && isAutonomous(selectedRobot);
     const canUseAutopilot = selectedRobot !== undefined && simulatedTypes.has(selectedRobot.type);
     const leaders = [
         ...(canUseAutopilot ? [{ id: AUTOPILOT, name: AUTOPILOT_LABEL }] : []),
         ...availableRobots.filter(isLeader).map(({ id, name }) => ({ id, name })),
     ];
     const teleoperator = (): Teleoperator => {
+        if (selectedIsAutonomous) {
+            return { type: 'none' };
+        }
         if (selectedTeleoperatorRobotId === AUTOPILOT) {
             return canUseAutopilot ? { type: 'autopilot' } : { type: 'none' };
         }
@@ -130,19 +134,20 @@ export const AddRobotForm = ({
             <Heading level={4}>Robot</Heading>
 
             <Picker
-                label='Robot (Follower)'
+                label='Robot (Follower or Autonomous)'
                 width='100%'
                 selectedKey={selectedRobotId}
                 onSelectionChange={(key) => {
                     if (key !== null && typeof key === 'string') {
                         setSelectedRobotId(key);
-                        if (selectedTeleoperatorRobotId === AUTOPILOT) {
+                        const nextRobot = availableRobots.find((r) => r.id === key);
+                        if (selectedTeleoperatorRobotId === AUTOPILOT || (nextRobot && isAutonomous(nextRobot))) {
                             setSelectedTeleoperatorRobotId(null);
                         }
                     }
                 }}
             >
-                {availableRobots.filter(isFollower).map((robot) => {
+                {availableRobots.filter(isPrimaryRobot).map((robot) => {
                     return (
                         <Item textValue={robot.name} key={robot.id}>
                             <Text>{robot.name}</Text>
@@ -151,23 +156,29 @@ export const AddRobotForm = ({
                 })}
             </Picker>
 
-            <Picker
-                label='Robot (Leader, optional)'
-                width='100%'
-                items={leaders}
-                selectedKey={selectedTeleoperatorRobotId}
-                onSelectionChange={(key) => {
-                    if (key !== null && typeof key === 'string') {
-                        setSelectedTeleoperatorRobotId(key);
-                    }
-                }}
-            >
-                {(leader) => (
-                    <Item textValue={leader.name} key={leader.id}>
-                        <Text>{leader.name}</Text>
-                    </Item>
-                )}
-            </Picker>
+            {selectedIsAutonomous ? (
+                <Text UNSAFE_style={{ color: 'var(--spectrum-global-color-gray-700)', fontSize: '12px' }}>
+                    Autonomous / RL robot — controlled by onboard policy; no leader arm or camera required.
+                </Text>
+            ) : (
+                <Picker
+                    label='Robot (Leader, optional)'
+                    width='100%'
+                    items={leaders}
+                    selectedKey={selectedTeleoperatorRobotId}
+                    onSelectionChange={(key) => {
+                        if (key !== null && typeof key === 'string') {
+                            setSelectedTeleoperatorRobotId(key);
+                        }
+                    }}
+                >
+                    {(leader) => (
+                        <Item textValue={leader.name} key={leader.id}>
+                            <Text>{leader.name}</Text>
+                        </Item>
+                    )}
+                </Picker>
+            )}
 
             <Flex gap='size-100'>
                 <Button
