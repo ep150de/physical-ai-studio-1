@@ -129,6 +129,26 @@ MICRODUCK_RL_TASKS: tuple[RLTaskDescriptor, ...] = (
         default_num_envs=1024,
         default_max_iterations=1500,
     ),
+    RLTaskDescriptor(
+        id="roulade",
+        display_name="Roulade (Forward Somersault)",
+        description="Supported forward somersault over the flat top of the head returning to a clean stand.",
+        terrain="flat",
+        backlash=False,
+        policy_slot="roulade",
+        default_num_envs=1024,
+        default_max_iterations=3000,
+    ),
+    RLTaskDescriptor(
+        id="roulade_backlash",
+        display_name="Roulade (Forward Somersault + Backlash)",
+        description="Forward somersault with +/-1 deg gearbox backlash, sagittal symmetry, and 1 A metal-gear limits.",
+        terrain="flat",
+        backlash=True,
+        policy_slot="roulade",
+        default_num_envs=1024,
+        default_max_iterations=3000,
+    ),
 )
 
 
