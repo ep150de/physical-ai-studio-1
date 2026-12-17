@@ -86,6 +86,7 @@ def run_experiment(
     resume_checkpoint: Path | None = None,
     warm_start: bool = False,
     warm_start_std: float | None = None,
+    entropy_coef: float = 0.01,
     w_overrides: dict[str, float] | None = None,
     max_action_rate_w: float | None = None,
     parent_run_id: str | None = None,
@@ -113,6 +114,7 @@ def run_experiment(
         "resume_checkpoint": str(resume_checkpoint) if resume_checkpoint else None,
         "warm_start": warm_start,
         "warm_start_std": warm_start_std,
+        "entropy_coef": entropy_coef,
         "w_overrides": w_overrides or {},
         "max_action_rate_w": max_action_rate_w,
     }
@@ -155,6 +157,7 @@ def run_experiment(
             "warm_start": warm_start,
             **({"warm_start_min_std": warm_start_std, "warm_start_max_std": warm_start_std}
                if warm_start_std is not None else {}),
+            "entropy_coef": entropy_coef,
             "w_overrides": w_overrides or {},
             "max_action_rate_w": max_action_rate_w,
         },
