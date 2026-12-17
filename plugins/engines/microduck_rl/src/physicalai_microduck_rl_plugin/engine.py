@@ -120,9 +120,10 @@ class MicroDuckRLEngine(RLEngine):
                 ck = torch.load(spec.resume_checkpoint, map_location=ppo.device)
                 ppo.ac.load_state_dict(ck["model"])
                 if spec.extra.get("warm_start", False):
-                    # Cross-task warm-start (MICRODUCK_WARM_START=1): keep weights & normalizers,
-                    # reset iter counter, refresh exploration std floor, and use fresh Adam state.
-                    min_std = float(spec.extra.get("warm_start_min_std", 0.35))
+                    # Cross-task warm-start: keep weights & normalizers, reset iter counter,
+                    # refresh exploration std floor (0.75 for roulade discovery, 0.35 otherwise).
+                    default_min = 0.75 if spec.task.startswith("roulade") else 0.35
+                    min_std = float(spec.extra.get("warm_start_min_std", default_min))
                     with torch.no_grad():
                         ppo.ac.log_std.clamp_(min=float(np.log(min_std)))
                     start_iter = 0
