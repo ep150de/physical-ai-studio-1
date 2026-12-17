@@ -108,7 +108,11 @@ class MicroDuckRLEngine(RLEngine):
                 env.act_dim,
                 spec.num_envs,
                 device,
-                PPOCfg(mirror_loss_coeff=spec.mirror_loss_coeff, amp_bf16=amp_bf16),
+                PPOCfg(
+                    mirror_loss_coeff=spec.mirror_loss_coeff,
+                    amp_bf16=amp_bf16,
+                    entropy_coef=float(spec.extra.get("entropy_coef", 0.01)),
+                ),
             )
             collector = (
                 HybridRolloutCollector(env, ppo)
