@@ -121,11 +121,15 @@ class MicroDuckRLEngine(RLEngine):
                 ppo.ac.load_state_dict(ck["model"])
                 if spec.extra.get("warm_start", False):
                     # Cross-task warm-start: keep weights & normalizers, reset iter counter,
-                    # refresh exploration std floor (0.75 for roulade discovery, 0.35 otherwise).
+                    # clamp exploration std into [min_std, max_std].
                     default_min = 0.75 if spec.task.startswith("roulade") else 0.35
                     min_std = float(spec.extra.get("warm_start_min_std", default_min))
+                    max_std = spec.extra.get("warm_start_max_std")
                     with torch.no_grad():
-                        ppo.ac.log_std.clamp_(min=float(np.log(min_std)))
+                        ppo.ac.log_std.clamp_(
+                            min=float(np.log(min_std)),
+                            max=float(np.log(float(max_std))) if max_std is not None else None,
+                        )
                     start_iter = 0
                 else:
                     ppo.opt.load_state_dict(ck["opt"])
