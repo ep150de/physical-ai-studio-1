@@ -169,6 +169,26 @@ MICRODUCK_RL_TASKS: tuple[RLTaskDescriptor, ...] = (
         default_num_envs=2048,
         default_max_iterations=750,
     ),
+    RLTaskDescriptor(
+        id="headstand",
+        display_name="Headstand Toggle (Stand <-> Vertical Headstand)",
+        description="Command-toggled vertical headstand balance on the flat top of the head (cmd_x=1) and flip back to feet (cmd_x=0).",
+        terrain="flat",
+        backlash=False,
+        policy_slot="roulade",
+        default_num_envs=2048,
+        default_max_iterations=1000,
+    ),
+    RLTaskDescriptor(
+        id="headstand_backlash",
+        display_name="Headstand Toggle (Stand <-> Vertical Headstand + Backlash)",
+        description="Command-toggled vertical headstand & return-to-feet with +/-1 deg gearbox backlash and 1 A metal-gear limits.",
+        terrain="flat",
+        backlash=True,
+        policy_slot="roulade",
+        default_num_envs=2048,
+        default_max_iterations=1000,
+    ),
 )
 
 

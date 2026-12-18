@@ -36,6 +36,8 @@ def _task_id(task: str) -> str:
         return f"Duckvec-Roulade-Flat{bl}-MicroDuck"
     if task.startswith("butt_scoot"):
         return f"Duckvec-ButtScoot-Flat{bl}-MicroDuck"
+    if task.startswith("headstand"):
+        return f"Duckvec-Headstand-Flat{bl}-MicroDuck"
     terrain = "Rough" if "rough" in task else "Flat"
     return f"Duckvec-Velocity-{terrain}{bl}-MicroDuck"
 
@@ -68,6 +70,8 @@ class MicroDuckRLEngine(RLEngine):
         "roulade_backlash",
         "butt_scoot",
         "butt_scoot_backlash",
+        "headstand",
+        "headstand_backlash",
     )
 
     def run(
