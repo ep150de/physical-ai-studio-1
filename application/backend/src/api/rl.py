@@ -149,6 +149,26 @@ MICRODUCK_RL_TASKS: tuple[RLTaskDescriptor, ...] = (
         default_num_envs=1024,
         default_max_iterations=3000,
     ),
+    RLTaskDescriptor(
+        id="butt_scoot",
+        display_name="Butt Scoot (Sitting Back-Scuttle)",
+        description="Head-up seated backward/forward butt-scoot with steerable yaw.",
+        terrain="flat",
+        backlash=False,
+        policy_slot="walk",
+        default_num_envs=2048,
+        default_max_iterations=750,
+    ),
+    RLTaskDescriptor(
+        id="butt_scoot_backlash",
+        display_name="Butt Scoot (Sitting Back-Scuttle + Backlash)",
+        description="Head-up seated backward/forward butt-scoot with +/-1 deg gearbox backlash and 1 A metal-gear limits.",
+        terrain="flat",
+        backlash=True,
+        policy_slot="walk",
+        default_num_envs=2048,
+        default_max_iterations=750,
+    ),
 )
 
 
