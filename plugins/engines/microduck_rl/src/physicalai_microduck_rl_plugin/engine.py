@@ -42,6 +42,22 @@ def _task_id(task: str) -> str:
         return f"Duckvec-HappyJump-Flat{bl}-MicroDuck"
     if task.startswith("cute_dance"):
         return f"Duckvec-CuteDance-Flat{bl}-MicroDuck"
+    if task.startswith("flamingo"):
+        return f"Duckvec-Flamingo-Flat{bl}-MicroDuck"
+    if task.startswith("polite_bow"):
+        return f"Duckvec-PoliteBow-Flat{bl}-MicroDuck"
+    if task.startswith("pirouette"):
+        return f"Duckvec-Pirouette-Flat{bl}-MicroDuck"
+    if task.startswith("soccer_kick"):
+        return f"Duckvec-SoccerKick-Flat{bl}-MicroDuck"
+    if task.startswith("moonwalk"):
+        return f"Duckvec-Moonwalk-Flat{bl}-MicroDuck"
+    if task.startswith("nap"):
+        return f"Duckvec-Nap-Flat{bl}-MicroDuck"
+    if task.startswith("turbo_sprint"):
+        return f"Duckvec-TurboSprint-Flat{bl}-MicroDuck"
+    if task.startswith("back_roulade"):
+        return f"Duckvec-BackRoulade-Flat{bl}-MicroDuck"
     terrain = "Rough" if "rough" in task else "Flat"
     return f"Duckvec-Velocity-{terrain}{bl}-MicroDuck"
 
@@ -80,6 +96,22 @@ class MicroDuckRLEngine(RLEngine):
         "happy_jump_backlash",
         "cute_dance",
         "cute_dance_backlash",
+        "flamingo",
+        "flamingo_backlash",
+        "polite_bow",
+        "polite_bow_backlash",
+        "pirouette",
+        "pirouette_backlash",
+        "soccer_kick",
+        "soccer_kick_backlash",
+        "moonwalk",
+        "moonwalk_backlash",
+        "nap",
+        "nap_backlash",
+        "turbo_sprint",
+        "turbo_sprint_backlash",
+        "back_roulade",
+        "back_roulade_backlash",
     )
 
     def run(
