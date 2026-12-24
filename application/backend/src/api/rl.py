@@ -389,6 +389,26 @@ MICRODUCK_RL_TASKS: tuple[RLTaskDescriptor, ...] = (
         default_num_envs=2048,
         default_max_iterations=1000,
     ),
+    RLTaskDescriptor(
+        id="mouth_stoop",
+        display_name="Mouth Stoop (Floor Pickup Reach)",
+        description="Balanced deep floor stoop placing MicroDuck's mouth_tip ~2cm above floor objects for 15-DOF jaw pickup.",
+        terrain="flat",
+        backlash=False,
+        policy_slot="walk",
+        default_num_envs=2048,
+        default_max_iterations=500,
+    ),
+    RLTaskDescriptor(
+        id="mouth_stoop_backlash",
+        display_name="Mouth Stoop (Floor Pickup Reach + Backlash)",
+        description="Balanced deep floor stoop with +/-1 deg gearbox backlash and 1 A metal-gear limits for 15-DOF pen/sock pickup.",
+        terrain="flat",
+        backlash=True,
+        policy_slot="walk",
+        default_num_envs=2048,
+        default_max_iterations=500,
+    ),
 )
 
 
