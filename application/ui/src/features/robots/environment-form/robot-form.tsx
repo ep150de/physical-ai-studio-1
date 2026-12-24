@@ -134,7 +134,7 @@ export const AddRobotForm = ({
             <Heading level={4}>Robot</Heading>
 
             <Picker
-                label='Robot (Follower or Autonomous)'
+                label={availableRobots.some(isAutonomous) ? 'Robot (Follower / Autonomous)' : 'Robot (Follower)'}
                 width='100%'
                 selectedKey={selectedRobotId}
                 onSelectionChange={(key) => {

@@ -115,6 +115,19 @@ class CatalogRegistry(CatalogRegistryProtocol):
                     plugin.name,
                 )
 
+        # Fallback: register the in-repo MicroDuck plugin if importable even when
+        # running from a source checkout before `uv sync` installs entry points.
+        if self.robots.get_definition("MicroDuck_Biped") is None:
+            try:
+                from physicalai_microduck_plugin import register as register_microduck
+
+                register_microduck(self)
+                self._robot_distributions["MicroDuck_Biped"] = canonicalize_name("physicalai-microduck-plugin")
+            except ImportError:
+                pass
+            except Exception:
+                logger.exception("Fallback MicroDuck catalog registration failed")
+
 
 @lru_cache
 def get_catalog_registry() -> CatalogRegistry:
